@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Mingle application
+- Keep the unconnected event preview in an explicitly labeled, in-memory DemoProvider; it must never imply shared persistence or authenticated host access.
+- Keep bingo validation and matching in browser-safe pure helpers with rule tests so attendee and host displays use the same rules.
+- Use TanStack file routes for landing, host, join and attendee views; shared brand and navigation live in focused Mingle components.
