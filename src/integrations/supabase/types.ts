@@ -14,13 +14,161 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      attendees: {
+        Row: {
+          created_at: string
+          event_id: string
+          fun_fact: string
+          id: string
+          linkedin: string | null
+          looking_for: string
+          name: string
+          prompt_order: number[]
+          role: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_id: string
+          fun_fact: string
+          id?: string
+          linkedin?: string | null
+          looking_for: string
+          name: string
+          prompt_order: number[]
+          role: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          fun_fact?: string
+          id?: string
+          linkedin?: string | null
+          looking_for?: string
+          name?: string
+          prompt_order?: number[]
+          role?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendees_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      connections: {
+        Row: {
+          bingo_square: number
+          created_at: string
+          event_id: string
+          from_attendee: string
+          id: string
+          to_attendee: string
+        }
+        ComputedFields: never
+        Insert: {
+          bingo_square: number
+          created_at?: string
+          event_id: string
+          from_attendee: string
+          id?: string
+          to_attendee: string
+        }
+        Update: {
+          bingo_square?: number
+          created_at?: string
+          event_id?: string
+          from_attendee?: string
+          id?: string
+          to_attendee?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "connections_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "connections_from_attendee_event_id_fkey"
+            columns: ["from_attendee", "event_id"]
+            isOneToOne: false
+            referencedRelation: "attendees"
+            referencedColumns: ["id", "event_id"]
+          },
+          {
+            foreignKeyName: "connections_to_attendee_event_id_fkey"
+            columns: ["to_attendee", "event_id"]
+            isOneToOne: false
+            referencedRelation: "attendees"
+            referencedColumns: ["id", "event_id"]
+          },
+        ]
+      }
+      events: {
+        Row: {
+          created_at: string
+          host_user_id: string
+          id: string
+          join_code: string
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          host_user_id?: string
+          id?: string
+          join_code?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          host_user_id?: string
+          id?: string
+          join_code?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      event_host: { Args: { e: string }; Returns: boolean }
+      event_member: { Args: { e: string }; Returns: boolean }
+      join_event: {
+        Args: {
+          attendee_name: string
+          attendee_role: string
+          code: string
+          fact: string
+          goal: string
+          linkedin_url?: string
+        }
+        Returns: string
+      }
+      lookup_event: {
+        Args: { code: string }
+        Returns: {
+          id: string
+          join_code: string
+          name: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
