@@ -23,6 +23,8 @@ function Join() {
   const [fact, setFact] = useState("");
   const [linkedin, setLinkedin] = useState("");
   const [error, setError] = useState("");
+  const [eventName, setEventName] = useState("");
+  const [busy, setBusy] = useState(false);
   return (
     <>
       <Header />
@@ -35,23 +37,25 @@ function Join() {
             {step === 1 ? "Find your people." : "First, a little about you."}
           </h1>
           <p className="subtext">
-            {step === 1
-              ? "Got a code? You’re one hello away."
-              : `You’re joining the ${demo.eventName} demo.`}
+            {step === 1 ? "Got a code? You’re one hello away." : `You’re joining ${eventName}.`}
           </p>
           {step === 1 ? (
             <form
               className="form-fields"
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                if (code.trim().toUpperCase() !== "MINGLE") {
-                  setError(
-                    "Shared events aren’t connected yet. Use MINGLE to explore the sample event.",
-                  );
-                  return;
-                }
+                setBusy(true);
                 setError("");
-                setStep(2);
+                try {
+                  const name = await demo.lookup?.(code);
+                  if (!name) throw new Error("Event not found");
+                  setEventName(name);
+                  setStep(2);
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : "Could not find your event.");
+                } finally {
+                  setBusy(false);
+                }
               }}
             >
               <label className="field">
@@ -70,18 +74,14 @@ function Join() {
                   {error}
                 </p>
               )}
-              <Button className="hero-button">
+              <Button className="hero-button" disabled={busy || demo.loading}>
                 Find my event <ArrowRight />
               </Button>
-              <p className="form-note">
-                Just exploring? Try the demo code <strong>MINGLE</strong>. Shared events will be
-                available once your external project is connected.
-              </p>
             </form>
           ) : (
             <form
               className="form-fields"
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 if (linkedin) {
                   try {
@@ -96,15 +96,19 @@ function Join() {
                     return;
                   }
                 }
-                demo.setMe({
-                  id: "you",
-                  name: name.trim(),
-                  role: role.trim(),
-                  lookingFor: goal,
-                  funFact: fact.trim(),
-                  ...(linkedin ? { linkedin } : {}),
-                });
-                navigate({ to: "/event" });
+                try {
+                  await demo.join?.(code, {
+                    id: "you",
+                    name: name.trim(),
+                    role: role.trim(),
+                    lookingFor: goal,
+                    funFact: fact.trim(),
+                    ...(linkedin ? { linkedin } : {}),
+                  });
+                  navigate({ to: "/event" });
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : "Could not join this event.");
+                }
               }}
             >
               <label className="field">
@@ -163,14 +167,14 @@ function Join() {
                   {error}
                 </p>
               )}
-              <Button className="hero-button">
+              <Button className="hero-button" disabled={busy || demo.loading}>
                 Let’s mingle <ArrowRight />
               </Button>
               <Button variant="ghost" type="button" onClick={() => setStep(1)}>
                 Back
               </Button>
               <p className="form-note">
-                No email. No password. This preview keeps your details only during this visit.
+                No email. No password. Your guest session stays on this device.
               </p>
             </form>
           )}

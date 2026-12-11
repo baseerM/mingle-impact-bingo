@@ -30,6 +30,8 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Mingle application
-- Keep the unconnected event preview in an explicitly labeled, in-memory DemoProvider; it must never imply shared persistence or authenticated host access.
+- Use EventProvider for live event state and realtime invalidation; keep DemoProvider isolated to tests, never as a fallback for failed real event operations.
+- All event mutations and snapshots use authenticated TanStack server functions with user-scoped RLS; event membership is established only through a join-code-validated database function.
+- Store shuffled prompt order per attendee in the database so saved squares remain stable across devices and reloads.
 - Keep bingo validation and matching in browser-safe pure helpers with rule tests so attendee and host displays use the same rules.
 - Use TanStack file routes for landing, host, join and attendee views; shared brand and navigation live in focused Mingle components.

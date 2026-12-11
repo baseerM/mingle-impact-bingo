@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import { Check, Search, X, Users, ExternalLink, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Header, DemoNotice } from "@/components/mingle/layout";
+import { Header } from "@/components/mingle/layout";
 import { useDemo } from "@/components/mingle/context";
 import { hasBingo, canFill, recommendations, pageHead, type Person } from "@/lib/mingle";
 export const Route = createFileRoute("/event")({
@@ -73,6 +73,15 @@ function Event() {
       if (previous instanceof HTMLElement) previous.focus();
     };
   }, [square]);
+  if (demo.loading && !demo.me)
+    return (
+      <>
+        <Header />
+        <main className="app-main wrap">
+          <p className="subtext">Loading your event…</p>
+        </main>
+      </>
+    );
   if (!demo.me)
     return (
       <>
@@ -97,12 +106,20 @@ function Event() {
       !Object.values(demo.filled).includes(p.id) &&
       `${p.name} ${p.role}`.toLowerCase().includes(query.toLowerCase()),
   );
-  const met = demo.people.filter((p) => Object.values(demo.filled).includes(p.id));
+  const met = demo.people.filter((p) =>
+    demo.connections.some(
+      (c) => (c.from === demo.me?.id && c.to === p.id) || (c.to === demo.me?.id && c.from === p.id),
+    ),
+  );
   return (
     <>
       <Header />
       <main className="app-main wrap">
-        <DemoNotice />
+        {demo.error && (
+          <p role="alert" className="error-text">
+            {demo.error}
+          </p>
+        )}
         <span className="eyebrow">{demo.eventName}</span>
         <h1 className="app-title">Hey {demo.me.name.split(" ")[0]}, let’s mingle.</h1>
         <div className="tabs-row">
@@ -120,9 +137,11 @@ function Event() {
           >
             People I Met <span className="ml-1">{met.length}</span>
           </Button>
-          <Button asChild variant="link">
-            <Link to="/host">Host preview</Link>
-          </Button>
+          {demo.isHost && (
+            <Button asChild variant="link">
+              <Link to="/host">Host screen</Link>
+            </Button>
+          )}
         </div>
         {bingo && (
           <div className="bingo-celebration">
@@ -135,7 +154,7 @@ function Event() {
             <section>
               <div className="flex justify-between text-sm text-muted-foreground">
                 <span>Human Bingo</span>
-                <span>{met.length} / 16 connections</span>
+                <span>{Object.keys(demo.filled).length} / 16 connections</span>
               </div>
               <div className="bingo-word">
                 {"BINGO".split("").map((c, i) => (
@@ -226,16 +245,24 @@ function Event() {
                 onChange={(e) => setQuery(e.target.value)}
               />
             </label>
+            {demo.error && (
+              <p role="alert" className="error-text">
+                {demo.error}
+              </p>
+            )}
             <div className="picker-list">
               {available.map((p) => (
                 <Button
                   className="picker-person"
                   key={p.id}
                   variant="ghost"
-                  onClick={() => {
+                  disabled={demo.loading}
+                  onClick={async () => {
                     if (canFill(demo.filled, square, p.id)) {
-                      demo.connect(square, p.id);
-                      setSquare(null);
+                      try {
+                        await demo.connect(square, p.id);
+                        setSquare(null);
+                      } catch {}
                     }
                   }}
                 >

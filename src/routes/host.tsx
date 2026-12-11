@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { ArrowRight, Copy, Maximize, Minimize, Users, Link2, Trophy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Header, DemoNotice } from "@/components/mingle/layout";
+import { Header } from "@/components/mingle/layout";
 import { useDemo } from "@/components/mingle/context";
-import { hasBingo, LOOKING_FOR, pageHead } from "@/lib/mingle";
+import { hasBingo, LOOKING_FOR, pageHead, eventImpact } from "@/lib/mingle";
 export const Route = createFileRoute("/host")({
   head: () =>
     pageHead(
@@ -22,37 +22,35 @@ function Host() {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
   const [name, setName] = useState("");
-  const counts = demo.people
-    .map((p) => ({
-      ...p,
-      count: demo.connections.filter((c) => c.from === p.id || c.to === p.id).length,
-    }))
-    .sort((a, b) => b.count - a.count);
-  const total = demo.connections.length;
-  const url = typeof window === "undefined" ? "" : `${window.location.origin}/join?code=MINGLE`;
+  const { counts, total, average, percent } = eventImpact(demo.people, demo.connections);
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+  const url = `${origin}/join?code=${demo.joinCode ?? ""}`;
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
     } catch {
-      setError("Could not copy the link. Your join code is MINGLE.");
+      setError("Could not copy the link. Please copy the join code shown below.");
     }
   }
   return (
     <div className={fullscreen ? "fullscreen-host" : ""}>
       <Header />
       <main className="app-main wrap">
-        {!created ? (
+        {!created || !demo.isHost ? (
           <div className="form-shell">
             <span className="eyebrow">BRING YOUR PEOPLE TOGETHER</span>
             <h1 className="app-title">Make your event mingle.</h1>
             <p className="subtext">A room full of strangers. A whole lot of possibility.</p>
             <form
               className="form-fields"
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                demo.setEventName(name.trim());
-                setCreated(true);
+                try {
+                  await demo.createEvent?.(name.trim());
+                  setCreated(true);
+                } catch {}
               }}
             >
               <label className="field">
@@ -66,27 +64,30 @@ function Host() {
                 />
               </label>
               <p className="form-note">
-                Shared events aren’t available until your external project is connected. You can
-                preview the host screen now; this won’t create a real event.
+                Give your event a name. We’ll take care of the first hello.
               </p>
-              <Button className="hero-button" type="submit">
-                Preview event <ArrowRight size={17} />
+              <Button className="hero-button" type="submit" disabled={demo.loading}>
+                Create event <ArrowRight size={17} />
               </Button>
-              <Button
-                variant="ghost"
-                type="button"
-                onClick={() => {
-                  demo.setEventName("Austin Founders Night");
-                  setCreated(true);
-                }}
-              >
-                Explore a sample event
-              </Button>
+              {demo.eventId && demo.isHost && (
+                <Button variant="ghost" type="button" onClick={() => setCreated(true)}>
+                  Open {demo.eventName}
+                </Button>
+              )}
+              {demo.error && (
+                <p role="alert" className="error-text">
+                  {demo.error}
+                </p>
+              )}
             </form>
           </div>
         ) : (
           <>
-            <DemoNotice />
+            {demo.error && (
+              <p role="alert" className="error-text">
+                {demo.error}
+              </p>
+            )}
             <div className="flex items-center justify-between gap-4">
               <div>
                 <span className="eyebrow">LET THE CONVERSATIONS BEGIN</span>
@@ -118,9 +119,27 @@ function Host() {
                 Your event’s impact
               </Button>
             </div>
-            {hasBingo(demo.filled) && (
+            {counts.some((p) =>
+              hasBingo(
+                Object.fromEntries(
+                  demo.connections.filter((c) => c.from === p.id).map((c) => [c.square, c.to]),
+                ),
+              ),
+            ) && (
               <div className="bingo-celebration">
-                🎉 Bingo! {demo.me?.name} made a whole row of connections.
+                🎉 Bingo!{" "}
+                {
+                  counts.find((p) =>
+                    hasBingo(
+                      Object.fromEntries(
+                        demo.connections
+                          .filter((c) => c.from === p.id)
+                          .map((c) => [c.square, c.to]),
+                      ),
+                    ),
+                  )?.name
+                }{" "}
+                made a whole row of connections.
               </div>
             )}
             {tab === "live" ? (
@@ -128,19 +147,19 @@ function Host() {
                 <div className="qr-area">
                   <h2 className="live-heading justify-center">Scan in. Say hello.</h2>
                   <div className="qr-paper">
-                    <QRCodeSVG value={url || "MINGLE"} size={220} level="M" />
+                    <QRCodeSVG value={url} size={220} level="M" />
                   </div>
                   <p className="subtext">Or enter the join code</p>
-                  <div className="join-code">MINGLE</div>
+                  <div className="join-code">{demo.joinCode}</div>
                   <Button variant="outline" onClick={copy}>
                     {copied ? <Check /> : <Copy />}
                     {copied ? "Link copied" : "Copy join link"}
                   </Button>
                   {error && <p className="error-text">{error}</p>}
-                  <p className="form-note mt-5">Sample event · QR opens the demo join page.</p>
+
                   <Button asChild variant="link">
-                    <Link to="/join" search={{ code: "MINGLE" }}>
-                      Try the attendee experience <ArrowRight />
+                    <Link to="/join" search={{ code: demo.joinCode ?? "" }}>
+                      Join this event <ArrowRight />
                     </Link>
                   </Button>
                 </div>
@@ -149,12 +168,12 @@ function Host() {
                     <div className="stat">
                       <Users size={20} />
                       <strong>{demo.people.length}</strong>
-                      <span>Sample attendees</span>
+                      <span>People joined</span>
                     </div>
                     <div className="stat">
                       <Link2 size={20} />
                       <strong>{total}</strong>
-                      <span>Connections this visit</span>
+                      <span>Connections made</span>
                     </div>
                   </div>
                   <h2 className="live-heading">
@@ -177,8 +196,7 @@ function Host() {
                       ))
                   ) : (
                     <p className="empty">
-                      The first hello is the hardest. Connections made in the attendee preview will
-                      appear here.
+                      The first hello is the hardest. New connections will appear here.
                     </p>
                   )}
                   <h2 className="live-heading">
@@ -206,11 +224,8 @@ function Host() {
                   {[
                     ["Total attendees", demo.people.length],
                     ["Total connections", total],
-                    ["Avg. connections / person", ((total * 2) / demo.people.length).toFixed(1)],
-                    [
-                      "Attendees with 3+ connections",
-                      `${Math.round((counts.filter((p) => p.count >= 3).length / demo.people.length) * 100)}%`,
-                    ],
+                    ["Avg. connections / person", average.toFixed(1)],
+                    ["Attendees with 3+ connections", `${percent}%`],
                   ].map(([label, value]) => (
                     <div className="stat" key={label}>
                       <strong>{value}</strong>
@@ -228,7 +243,7 @@ function Host() {
                         <div className="bar-track">
                           <div
                             className="bar-fill"
-                            style={{ width: `${(count / demo.people.length) * 100}%` }}
+                            style={{ width: `${(count / Math.max(1, demo.people.length)) * 100}%` }}
                           />
                         </div>
                         <span>{count}</span>

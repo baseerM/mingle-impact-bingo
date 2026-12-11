@@ -1,3 +1,4 @@
+import { eventImpact } from "./mingle";
 import { describe, it, expect } from "vitest";
 import { hasBingo, canFill, recommendations, PEOPLE, PROMPTS, type Person } from "./mingle";
 describe("Human Bingo", () => {
@@ -24,4 +25,27 @@ describe("Matches", () => {
   it("returns at most three matches", () =>
     expect(recommendations({ ...me, lookingFor: "co-founder" }, PEOPLE)).toHaveLength(3));
   it("excludes self", () => expect(recommendations(me, [me])).toHaveLength(0));
+});
+
+describe("Event impact", () => {
+  it("counts a mutual introduction once and distinct people for each attendee", () => {
+    const result = eventImpact(PEOPLE.slice(0, 2), [
+      { from: "sara", to: "jake" },
+      { from: "jake", to: "sara" },
+    ]);
+    expect(result.total).toBe(1);
+    expect(result.average).toBe(1);
+    expect(result.counts.map((p) => p.count)).toEqual([1, 1]);
+  });
+  it("reports zero for an empty event", () => {
+    expect(eventImpact([], [])).toMatchObject({ total: 0, average: 0, percent: 0 });
+  });
+  it("measures attendees with three distinct connections", () => {
+    const result = eventImpact(PEOPLE.slice(0, 4), [
+      { from: "sara", to: "jake" },
+      { from: "sara", to: "maya" },
+      { from: "sara", to: "alex" },
+    ]);
+    expect(result.percent).toBe(25);
+  });
 });

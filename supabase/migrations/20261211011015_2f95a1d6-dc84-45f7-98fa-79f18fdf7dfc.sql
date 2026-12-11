@@ -1,0 +1,1 @@
+CREATE INDEX connections_source_event_idx ON public.connections(from_attendee,event_id);

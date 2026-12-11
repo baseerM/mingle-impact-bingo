@@ -189,3 +189,27 @@ export function pageHead(title: string, description: string) {
     ],
   };
 }
+
+export function eventImpact(people: Person[], connections: { from: string; to: string }[]) {
+  const unique = new Map<string, { from: string; to: string }>();
+  for (const c of connections) unique.set([c.from, c.to].sort().join(":"), c);
+  const pairs = [...unique.values()];
+  const counts = people
+    .map((p) => ({
+      ...p,
+      count: new Set(
+        pairs
+          .filter((c) => c.from === p.id || c.to === p.id)
+          .map((c) => (c.from === p.id ? c.to : c.from)),
+      ).size,
+    }))
+    .sort((a, b) => b.count - a.count);
+  return {
+    counts,
+    total: pairs.length,
+    average: people.length ? (pairs.length * 2) / people.length : 0,
+    percent: people.length
+      ? Math.round((counts.filter((p) => p.count >= 3).length / people.length) * 100)
+      : 0,
+  };
+}
